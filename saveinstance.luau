@@ -69,6 +69,7 @@ pcall(makefolder, USSI_FOLDER)
 local function loadSomeHub(filename)
 	local cache = USSI_FOLDER .. filename .. ".luau"
 	local function fetch(base)
+		print(base .. filename .. ".luau")
 		local ok, src = game:HttpGet(base .. filename .. ".luau", true)
 		return ok and src and src ~= "" and loadstring(src, filename), src
 	end
