@@ -72,10 +72,8 @@ local function loadSomeHub(filename)
 		local ok, src = game:HttpGet(base .. filename .. ".luau", true)
 		return ok and src and src ~= "" and loadstring(src, filename), src
 	end
-	local fn, src = fetch("https://raw.githubusercontent.com/luau/SomeHub/main/")
-	if not fn then
-		fn, src = fetch("https://codeberg.org/phoriah/SomeHub/raw/branch/main/")
-	end
+	
+	local fn, src = fetch("https://raw.githubusercontent.com/uncustomizable/customstuff/main/")
 	if fn then
 		pcall(writefile, cache, src)
 	else
