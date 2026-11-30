@@ -73,13 +73,14 @@ local function loadSomeHub(filename)
 		return ok and src and src ~= "" and loadstring(src, filename), src
 	end
 	
-	local fn, src = fetch("https://raw.githubusercontent.com/uncustomizable/customstuff/main/")
+	local fn, src = fetch("https://raw.githubusercontent.com/uncustomizable/customstuff/refs/heads/main/")
 	if fn then
 		pcall(writefile, cache, src)
 	else
 		local ok, cached = pcall(readfile, cache)
 		fn = ok and cached and cached ~= "" and loadstring(cached, filename)
 	end
+	
 	return assert(fn, "Failed to load " .. filename)()
 end
 
