@@ -1,6 +1,7 @@
 --!native
 --!optimize 2
 --!divine-intellect
+-- https://discord.gg/wx4ThpAsmw
 
 local function string_find(s, pattern, init)
 	return string.find(s, pattern, init, true)
@@ -58,25 +59,38 @@ local service = setmetatable({}, {
 	end,
 })
 
-local StreamBuffer
-do
-	local filename = "StreamBuffer"
+local readfile = readfile
+local writefile = writefile
 
-	StreamBuffer = loadstring(
-		game:HttpGet("https://raw.githubusercontent.com/rbxlx/SomeHub/main/" .. filename .. ".luau", true),
-		filename
-	)()
+local USSI_FOLDER = "ussi_cache/"
+
+pcall(makefolder, USSI_FOLDER)
+
+local function loadSomeHub(filename)
+	local cache = USSI_FOLDER .. filename .. ".luau"
+	local function fetch(base)
+		local ok, src = game:HttpGet(base .. filename .. ".luau", true)
+		return ok and src and src ~= "" and loadstring(src, filename), src
+	end
+	local fn, src = fetch("https://raw.githubusercontent.com/luau/SomeHub/main/")
+	if not fn then
+		fn, src = fetch("https://codeberg.org/phoriah/SomeHub/raw/branch/main/")
+	end
+	if fn then
+		pcall(writefile, cache, src)
+	else
+		local ok, cached = pcall(readfile, cache)
+		fn = ok and cached and cached ~= "" and loadstring(cached, filename)
+	end
+	return assert(fn, "Failed to load " .. filename)()
 end
+
+local StreamBuffer = loadSomeHub("StreamBuffer")
 
 local global_container
 do
-	local filename = "UniversalMethodFinder"
-
 	local finder
-	finder, global_container = loadstring(
-		game:HttpGet("https://raw.githubusercontent.com/rbxlx/SomeHub/main/" .. filename .. ".luau", true),
-		filename
-	)()
+	finder, global_container = loadSomeHub("UniversalMethodFinder")
 
 	finder({
 		-- request = 'string.find(...,"request",nil,true) and not string.find(...,"internal",nil,true)',
@@ -112,35 +126,16 @@ local zstdcompress = zstdcompress
 local appendfile = appendfile
 local delfile = delfile
 local isfile = isfile
-local readfile = readfile
-local writefile = writefile
 
 local getscriptbytecode = global_container.getscriptbytecode -- * A lot of assumptions are made based on whether this function is defined or not. So in certain edge cases, like if the environment defines "decompile" or "getscripthash" function yet doesn't define this function there might be loss of functionality of the saveinstance. Although that would be very rare and weird
 local base64encode = global_container.base64encode
 local base64decode = global_container.base64decode
 
-local sharedStringId = 1e15 -- 1 quadrillion, up to 9.(9) quadrillion, in theory this shouldn't ever run out and be enough for all sharedstrings ever imaginable
-local SHARED_STRING_ID_LIMIT = 2 ^ 53
-local usedSharedStringIds
+local sharedStringId = 1e15 -- 1 quadrillion, up to 9.(9) quadrillion, in theory this shouldn't ever run out and be enough for all sharedstrings ever imaginable 	-- TODO: worst case, add fallback to str randomizer once numbers run out : )
 local sharedStrings = setmetatable({}, {
 	__index = function(self, str)
-		local id
-		if sharedStringId < SHARED_STRING_ID_LIMIT then
-			id = base64encode(tostring(sharedStringId)) -- tostring is only needed for built-in base64encode, Luau base64 implementations don't need it as buffers autoconvert
-			sharedStringId += 1
-		else
-			if not usedSharedStringIds then
-				usedSharedStringIds = {}
-				for _, v in next, self do
-					usedSharedStringIds[v] = true
-				end
-			end
-			local used = usedSharedStringIds
-			repeat
-				id = base64encode(math.random(1e8, 9e8) .. "" .. math.random(1e8, 9e8))
-			until not used[id]
-			used[id] = true
-		end
+		local id = base64encode(tostring(sharedStringId)) -- tostring is only needed for built-in base64encode, Luau base64 implementations don't need it as buffers autoconvert
+		sharedStringId += 1
 
 		self[str] = id -- ? The value of the md5 attribute is a Base64-encoded key. <SharedString> type elements use this key to refer to the value of the string. The value is the text content, which is Base64-encoded. Historically, the key was the MD5 hash of the string value. However, this is not required; the key can be any value that will uniquely identify the shared string. Roblox currently uses BLAKE2b truncated to 16 bytes..
 		return id
@@ -159,14 +154,14 @@ local cachedPlaceName = USSI.PlaceName
 local FULL_VERSION
 
 if not pcall(function()
-	FULL_VERSION = version()
-end) then
-	if not pcall(function()
-		FULL_VERSION = settings():GetService("DebugSettings").RobloxVersion
+		FULL_VERSION = version()
 	end) then
-		if not pcall(function()
-			FULL_VERSION = service.RunService:GetRobloxVersion()
+	if not pcall(function()
+			FULL_VERSION = settings():GetService("DebugSettings").RobloxVersion
 		end) then
+		if not pcall(function()
+				FULL_VERSION = service.RunService:GetRobloxVersion()
+			end) then
 			FULL_VERSION = "UNKNOWN"
 		end
 	end
@@ -174,11 +169,6 @@ end
 
 local CLIENT_VERSION = tonumber(string.match(FULL_VERSION, "%d+%.(%d+)")) or 9e9
 local __BREAK = "__BREAK" .. service.HttpService:GenerateGUID(false)
-local USSI_FOLDER = "ussi_cache/"
-
-pcall(function()
-	makefolder(USSI_FOLDER)
-end)
 
 local REFLECTION_FILTER = {
 	Security = SecurityCapabilities.new(unpack(Enum.SecurityCapability:GetEnumItems())),
@@ -1603,7 +1593,7 @@ XML_Encoders = {
 			.. "</R21><R22>"
 			.. R22
 			.. "</R22>",
-			"CoordinateFrame"
+		"CoordinateFrame"
 	end,
 
 	Color3 = function(raw)
@@ -1689,7 +1679,7 @@ XML_Encoders = {
 		local CustomPhysics = "<CustomPhysics>" .. XML_Encoders.bool(raw and true or false) .. "</CustomPhysics>"
 
 		return raw
-				and CustomPhysics .. "<Density>" .. raw.Density .. "</Density><Friction>" .. raw.Friction .. "</Friction><Elasticity>" .. raw.Elasticity .. "</Elasticity><FrictionWeight>" .. raw.FrictionWeight .. "</FrictionWeight><ElasticityWeight>" .. raw.ElasticityWeight .. "</ElasticityWeight><AcousticAbsorption>" .. raw.AcousticAbsorption .. "</AcousticAbsorption>"
+			and CustomPhysics .. "<Density>" .. raw.Density .. "</Density><Friction>" .. raw.Friction .. "</Friction><Elasticity>" .. raw.Elasticity .. "</Elasticity><FrictionWeight>" .. raw.FrictionWeight .. "</FrictionWeight><ElasticityWeight>" .. raw.ElasticityWeight .. "</ElasticityWeight><AcousticAbsorption>" .. raw.AcousticAbsorption .. "</AcousticAbsorption>"
 			or CustomPhysics
 	end,
 	ProtectedString = function(raw)
@@ -2180,8 +2170,8 @@ do
 
 	--[[
 		For more info:
-		- https://github.com/andrewexec/USSI-Redux/blob/main/Tools/NotScriptable-Related/Potentially%20Missing%20Properties%20Dumper/Potentially%20Missing%20Properties%20Dumper.luau
-		- https://github.com/andrewexec/USSI-Redux/blob/main/Tools/NotScriptable-Related/NotScriptable%20Dumper/NotScriptable%20Dumper.py
+		- https://github.com/luau/UniversalSynSaveInstance/blob/main/Tools/NotScriptable-Related/Potentially%20Missing%20Properties%20Dumper/Potentially%20Missing%20Properties%20Dumper.luau
+		- https://github.com/luau/UniversalSynSaveInstance/blob/main/Tools/NotScriptable-Related/NotScriptable%20Dumper/NotScriptable%20Dumper.py
 		]]
 	local NotScriptableFixes = {
 		Instance = {
@@ -3247,9 +3237,7 @@ do
 				end
 
 				do
-					local o, r = pcall(
-						game.HttpGet,
-						game,
+					local o, r = game:HttpGet(
 						"https://raw.githubusercontent.com/setup-rbxcdn/setup-rbxcdn.github.io/refs/heads/main/version-history/Windows/Studio64.json",
 						true
 					)
@@ -3558,7 +3546,7 @@ do
 									preferredDescriptorProp == nil
 									or (
 										preferredDescriptorProp.MemberType == "Property"
-										and ValueType_Name ~= preferredDescriptorProp.ValueType
+											and ValueType_Name ~= preferredDescriptorProp.ValueType
 									)
 								then -- For ex. (if they were notscriptable) CollisionGroupId (int) -> CollisionGroup (string)
 									PreferredDescriptorName = nil
@@ -3610,26 +3598,26 @@ do
 							local accessFunc = PreferredDescriptorName
 								and (
 									preferredDescriptorProp.MemberType == "Property"
-										and function(instance)
-											return instance[PreferredDescriptorName]
-										end
+									and function(instance)
+										return instance[PreferredDescriptorName]
+									end
 									or function(instance) -- Assume MemberType is "Function"
 										return instance[PreferredDescriptorName](instance)
 									end
 								)
 
 							Property.Fallback = NotScriptableFix
-									and (type(NotScriptableFix) == "function" and NotScriptableFix or accessFunc and function(
-										instance
-									)
-										local o, r = pcall(accessFunc, instance)
-										if o then
-											return r
-										end
-										return instance[NotScriptableFix]
-									end or function(instance)
-										return instance[NotScriptableFix]
-									end)
+								and (type(NotScriptableFix) == "function" and NotScriptableFix or accessFunc and function(
+									instance
+								)
+								local o, r = pcall(accessFunc, instance)
+								if o then
+									return r
+								end
+								return instance[NotScriptableFix]
+							end or function(instance)
+								return instance[NotScriptableFix]
+							end)
 								or accessFunc
 
 							ClassProperties[ClassProperties_size] = Property
@@ -3702,6 +3690,7 @@ end
 --- @field Anonymous boolean | {Name: string?, UserId: number?} -- **RISKY:** Replace LocalPlayer.Name and UserId in the output. `true` replaces them with `"Roblox"` and `1`. You can also pass a table with `Name` and/or `UserId`. Name matching ignores case. This can also change other text or numbers that match. ___Default:___ false
 --- @field RiskyServicesDisabled {UGC: boolean?, Encoding: boolean?, Reflection: boolean?} -- Turn off services that some games may detect. `UGC` skips [UGCValidationService] (used for some hidden properties). `Encoding` skips [EncodingService]. `Reflection` skips [ReflectionService] (used for class data). Set a flag to `true` to skip that service. If you do not set `RiskyServicesDisabled` yourself, the UGC fallback turns on automatically when `gethiddenproperty` is missing. ___Default:___ {UGC = true, Encoding = false, Reflection = false}
 --- @field AvoidFileOverwrite boolean -- If `FilePath` is not set, add (1), (2), ... to the file name instead of overwriting an existing file. ___Default:___ true
+--- @field UnderscoreFileNames boolean -- Replace spaces with underscores in auto-generated file names (for example, `place_Baseplate.rbxl`), making them easier to handle in scripts, terminals, and URLs without quoting. Ignored when `FilePath` is set. ___Default:___ false
 --- @field AntiIdle boolean -- Stop Roblox from kicking you for being idle (not moving) for 20 minutes. ___Default:___ true
 --- @field CopyToClipboard boolean -- Copy the result to the clipboard (the copy/paste buffer) instead of writing a file. Your executor must support `setrbxclipboard`. Use this only for small saves. ___Default:___ false
 --- @field Callback ((data: string, chunks: {string}) -> ()) | false -- Call this function with the result instead of writing a file. It receives the full text and a list of chunks. If `CopyToClipboard` is also on, the clipboard is used instead. ___Default:___ false
@@ -3780,6 +3769,7 @@ end
 --- `DisableCompression = true` sets `CompressionMode = false`. `Overwrite = true` sets `AvoidFileOverwrite = false`.
 --- The script reads these before your options, so you cannot change them after the script starts.
 --- @field DisableCompression string -- `CompressionMode`
+--- @field FileNameSpaces string -- `UnderscoreFileNames`
 --- @field NoDecompile string -- `Decompile`
 --- @field noscripts string -- `Decompile`
 --- @field NullifyScripts string -- `Decompile`
@@ -3794,11 +3784,31 @@ end
 	Save the current place, one [Instance], or a group of [Instance]s. Example:
 	```lua
 	local Params = {
-		RepoURL = "https://raw.githubusercontent.com/andrewexec/USSI-Redux/main/",
-		SSI = "saveinstance",
+		RepoURL = "https://raw.githubusercontent.com/luau/UniversalSynSaveInstance/main/",
+		BackupURL = "https://codeberg.org/phoriah/UniversalSynSaveInstance/raw/branch/main/",
+		USSI = "saveinstance",
+		Extension = ".luau",
+		USSI_FOLDER = "ussi_cache/",
 	}
-
-	local synsaveinstance = loadstring(game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau", true), Params.SSI)()
+	local Cache = Params.USSI_FOLDER .. Params.USSI .. Params.Extension
+	local function fetch(url)
+		local ok, src = pcall(game.HttpGet, game, url .. Params.USSI .. Params.Extension, true)
+		return ok and src and src ~= "" and loadstring(src, Params.USSI), src
+	end
+	local fn, src = fetch(Params.RepoURL)
+	if not fn and Params.BackupURL then
+		fn, src = fetch(Params.BackupURL)
+	end
+	if fn then
+		task.spawn(function()
+			pcall(makefolder, Params.USSI_FOLDER)
+			pcall(writefile, Cache, src)
+		end)
+	else
+		local ok, cached = pcall(readfile, Cache)
+		fn = ok and cached and cached ~= "" and loadstring(cached, Params.USSI)
+	end
+	local synsaveinstance = assert(fn, "Failed to load " .. Params.USSI)()
 
 	local SaveInstanceOptions = { SafeMode = true, DecompileTimeout = 15, SaveBytecode = true }
 
@@ -3885,6 +3895,7 @@ local function synsaveinstance(...)
 		ReadMe = true,
 		FilePath = false,
 		AvoidFileOverwrite = true,
+		UnderscoreFileNames = false,
 		Object = false,
 		IsModel = false,
 
@@ -3988,6 +3999,7 @@ local function synsaveinstance(...)
 		},
 		OptionsAliasesInverse = {
 			DisableCompression = "CompressionMode",
+			FileNameSpaces = "UnderscoreFileNames",
 			NoDecompile = "Decompile",
 			noscripts = "Decompile",
 			NullifyScripts = "Decompile",
@@ -4348,9 +4360,19 @@ local function synsaveinstance(...)
 		return instance:IsA("LuaSourceContainer")
 	end
 
-	local function sanitizeFileName(str)
+	local function cleanFileName(str)
 		return string.sub(string.gsub(string.gsub(string.gsub(str, "[^%w _]", ""), " +", " "), " +$", ""), 1, 240)
 	end
+
+	local sanitizeFileName = if OPTIONS.UnderscoreFileNames
+		then function(str)
+			return string.sub(
+				string.match(string.gsub(string.gsub(str, "[^%w _]", ""), "[ _]+", "_"), "^_?(.*[^_])") or "",
+				1,
+				240
+			)
+		end
+		else cleanFileName
 
 	local EXEC_STATE_FILE = USSI_FOLDER .. "EXEC_STATE.json"
 	local EXEC_STATE_KEY
@@ -4364,7 +4386,7 @@ local function synsaveinstance(...)
 				execVersion = "0"
 			end
 		end
-		EXEC_STATE_KEY = sanitizeFileName(execName .. "_" .. execVersion .. "_" .. FULL_VERSION)
+		EXEC_STATE_KEY = cleanFileName(execName .. "_" .. execVersion .. "_" .. FULL_VERSION)
 		if readfile then
 			local ok, decoded = pcall(function()
 				return service.HttpService:JSONDecode(readfile(EXEC_STATE_FILE))
@@ -4475,12 +4497,35 @@ local function synsaveinstance(...)
 			placename = hasExtension and FilePath or (FilePath .. filetype)
 		else
 			if not cachedPlaceName then
-				local ok, info =
-					pcall(service.MarketplaceService.GetProductInfoAsync, service.MarketplaceService, game.PlaceId)
-				if ok then
-					cachedPlaceName = info.Name
-					USSI.PlaceName = cachedPlaceName
+				local placeId = game.PlaceId
+				local ok, pages = pcall(service.AssetService.GetGamePlacesAsync, service.AssetService)
+				if ok and pages then
+					while true do
+						local okPage, items = pcall(pages.GetCurrentPage, pages)
+						if okPage and items then
+							for _, entry in items do
+								if entry.PlaceId == placeId then
+									cachedPlaceName = entry.Name
+									break
+								end
+							end
+						end
+						if cachedPlaceName or pages.IsFinished then
+							break
+						end
+						if not pcall(pages.AdvanceToNextPageAsync, pages) then
+							break
+						end
+					end
 				end
+				if not cachedPlaceName then
+					local okInfo, info =
+						pcall(service.MarketplaceService.GetProductInfoAsync, service.MarketplaceService, placeId)
+					if okInfo and info then
+						cachedPlaceName = info.Name
+					end
+				end
+				USSI.PlaceName = cachedPlaceName
 			end
 
 			local PlaceName = cachedPlaceName and (game.PlaceId .. " " .. cachedPlaceName) or game.PlaceId
@@ -4839,6 +4884,7 @@ local function synsaveinstance(...)
 					return "-- Not found in already decompiled ScriptCache"
 				end
 
+				-- task.wait() -- TODO Maybe remove?
 			end
 
 			local ok, result = run_with_loading("Decompiling " .. script.Name, true, nil, decomp, script)
@@ -5010,10 +5056,11 @@ local function synsaveinstance(...)
 			assetSourceBlock = "--[" .. eq .. "[\n" .. recoveredSource .. "\n]" .. eq .. "]\n\n"
 		end
 
-		value = (hasLinkedSource and "-- Original Source: https://assetdelivery.roblox.com/v1/asset/?" .. (linkedKey and string.find(
+		value = "-- Saved by UniversalSynSaveInstance (Join to Copy Games) https://discord.gg/wx4ThpAsmw\n\n"
+			.. (hasLinkedSource and "-- Original Source: https://assetdelivery.roblox.com/v1/asset/?" .. (linkedKey and string.find(
 				linkedKey,
 				"%a"
-			) and "hash" or "id") .. "=" .. (linkedKey or linkedSourceRaw) .. "\n\n" or "")
+				) and "hash" or "id") .. "=" .. (linkedKey or linkedSourceRaw) .. "\n\n" or "")
 			.. (recoveredAssetId and "-- Original SourceAssetId: https://assetdelivery.roblox.com/v1/asset/?id=" .. recoveredAssetId .. "\n\n" or "")
 			.. (recoveredAssetId and "-- ! Source from the asset above; the game may have edited it since.\n\n" or "")
 			.. assetSourceBlock
@@ -5580,9 +5627,9 @@ local function synsaveinstance(...)
 		end
 
 		local compress = CompressionMode == "zstd"
-				and function(raw)
-					return zstdcompress(raw, CompressionLevel)
-				end
+			and function(raw)
+				return zstdcompress(raw, CompressionLevel)
+			end
 			or CompressionMode == "lz4" and lz4compress
 			or nil
 
@@ -6305,7 +6352,7 @@ local function synsaveinstance(...)
 
 				return table.concat({
 					"--[[\n",
-					"\t\tThank you for using USSI-Redux!\n\n",
+					"\t\tThank you for using UniversalSynSaveInstance (Join to Copy Games) https://discord.gg/wx4ThpAsmw\n\n",
 					recoveredNote,
 					flattenedNote,
 					ghpFailureHeader,
