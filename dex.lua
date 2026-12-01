@@ -1,12 +1,3 @@
---[[
-	Dex++
-	Version 3.0
-	
-	Developed by Chillz
-	
-	Dex++ is a revival of Moon's Dex, made to fulfill Moon's Dex prophecy.
-]]
-
 local selection
 local nodes = {}
 
@@ -14681,19 +14672,6 @@ Main = (function()
 		env.listfiles = listfiles
 		env.loadfile = loadfile
 		env.saveinstance = saveinstance or (function()
-			--warn("No built-in saveinstance exists, using SynSaveInstance and wrapper...")
-			if game:GetService("RunService"):IsStudio() then return function() error("Cannot run in Roblox Studio!") end end
-			local synsaveinstance = loadstring(oldgame:HttpGet("https://raw.githubusercontent.com/uncustomizable/customstuff/refs/heads/main/saveinstance.luau", true), Params.SSI)()
-		
-			local function wrappedsaveinstance(obj, filepath, options)
-				options["FilePath"] = filepath
-				--options["ReadMe"] = false
-				options["Object"] = obj
-				return synsaveinstance(options)
-			end
-			
-			getgenv().saveinstance = wrappedsaveinstance
-			return wrappedsaveinstance
 		end)()
 		
 		env.parsefile = function(name)
